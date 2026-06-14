@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#070712">
+<title>The Lantern Room</title>
+<meta name="description" content="You have been here before. This time — finish it. A small myth about time, memory, and the way out.">
+<style>
+  :root{
+    --night:#070712; --ink:#ece6d6; --soft:#9a94a6; --amber:#ffcc66; --amber2:#d9a64a;
+    --teal:#00ddaa; --blue:#77aaff; --gold:#ffcc44; --panel:rgba(14,14,28,.66);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--night);color:var(--ink);
+    font:17px/1.6 "Iowan Old Style",Georgia,serif;overflow:hidden;overscroll-behavior:none}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .wrap{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+    padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));pointer-events:none}
+  .wrap>*{pointer-events:auto}
+
+  /* HUD */
+  .hud{display:flex;align-items:center;gap:12px;font-family:Georgia,serif}
+  .pips{display:flex;gap:5px;flex:1}
+  .pip{width:14px;height:6px;border-radius:3px;background:#2a2a3e;transition:.3s}
+  .pip.on{background:var(--amber)}
+  .pip.warn{background:#ff7a4a}
+  .loop{font-size:12.5px;color:var(--soft);white-space:nowrap}
+  .iconbtn{background:none;border:1px solid #2c2c44;color:var(--soft);border-radius:8px;
+    padding:5px 9px;font-size:13px;cursor:pointer;font-family:Georgia,serif}
+  .iconbtn:active{color:#fff;border-color:var(--amber)}
+
+  /* scene card */
+  .card{max-width:620px;margin:0 auto;width:100%;background:var(--panel);
+    border:1px solid rgba(255,204,102,.14);border-radius:16px;padding:20px 22px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 40px rgba(0,0,0,.5)}
+  .room{font-family:Georgia,serif;letter-spacing:2px;text-transform:uppercase;font-size:13px;color:var(--amber);margin:0 0 8px}
+  .desc{margin:0;color:#e8e2d4;min-height:3.2em}
+  .desc em{color:var(--amber);font-style:normal}
+  .note{margin:10px 0 0;color:var(--soft);font-size:14.5px;font-style:italic;min-height:0}
+
+  /* actions */
+  .acts{max-width:620px;margin:14px auto 0;width:100%;display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+  .chip{pointer-events:auto;background:#15152a;color:var(--ink);border:1px solid #33334e;
+    border-radius:11px;padding:12px 16px;font:16px/1 "Iowan Old Style",Georgia,serif;cursor:pointer;
+    transition:.12s;min-height:46px;display:inline-flex;align-items:center;gap:7px}
+  .chip:active{transform:scale(.97)}
+  .chip.key{border-color:var(--amber2);color:var(--amber)}
+  .chip.go{border-color:#33445e;color:var(--blue)}
+  .chip.free{opacity:.82;font-size:15px}
+
+  /* overlays */
+  .overlay{position:fixed;inset:0;background:rgba(5,5,16,.92);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:32px;z-index:10;
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .overlay.hidden{display:none}
+  .overlay h1{font-family:Georgia,serif;font-weight:600;font-size:34px;margin:.1em 0;color:#fff;letter-spacing:1px}
+  .overlay p{max-width:460px;color:#cfc8d8;margin:.5em 0}
+  .lead{color:var(--amber)!important;font-style:italic;font-size:19px}
+  .big{background:linear-gradient(180deg,#ffe08a,#d9a64a);-webkit-background-clip:text;background-clip:text;
+    color:transparent;font-size:40px;font-weight:700;letter-spacing:6px}
+  .btn{margin-top:18px;background:none;border:1px solid var(--amber);color:var(--amber);
+    border-radius:12px;padding:13px 26px;font:17px Georgia,serif;cursor:pointer;letter-spacing:.5px}
+  .btn:active{background:rgba(255,204,102,.12)}
+  .btn.solid{background:var(--amber);color:#1a1206;border-color:var(--amber);font-weight:600}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+  .tiny{font-size:13px;color:var(--soft);margin-top:22px;max-width:420px}
+  a{color:var(--amber)}
+  @media(max-height:560px){.desc{min-height:0}.overlay h1{font-size:26px}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- INTRO -->
+<div class="overlay" id="intro">
+  <h1>The Lantern Room</h1>
+  <p class="lead">You have been here before.<br>This time — finish it.</p>
+  <p>A small stone room. A lantern, a key, a fogged mirror, and a loop you keep waking inside of.
+     Light it. Remember the word. Cross.</p>
+  <button class="btn solid" onclick="startGame()">Enter</button>
+  <p class="tiny">Tap to act. Time is the key. ~2 minutes.</p>
+</div>
+
+<!-- WIN -->
+<div class="overlay hidden" id="win">
+  <p class="big" id="winWord">✦</p>
+  <h1>You crossed the threshold</h1>
+  <p>Every moment that bounced through the loop rose, trails converging, and dissolved into a single note.</p>
+  <p class="lead">Time was never the prison. It was the key.<br>You carry the light forward.</p>
+  <div class="row">
+    <button class="btn solid" id="shareBtn">Share the light</button>
+    <button class="btn" onclick="restart()">Begin again</button>
+  </div>
+  <p class="tiny" id="shareNote"></p>
+</div>
+
+<!-- HUD + scene -->
+<div class="wrap" id="game" style="visibility:hidden">
+  <div class="hud">
+    <div class="pips" id="pips"></div>
+    <div class="loop" id="loop">Loop 1</div>
+    <button class="iconbtn" id="sndBtn" onclick="toggleSound()">♪ off</button>
+    <button class="iconbtn" onclick="share()">Share</button>
+  </div>
+  <div>
+    <div class="card">
+      <p class="room" id="roomName"></p>
+      <p class="desc" id="desc"></p>
+      <p class="note" id="note"></p>
+    </div>
+    <div class="acts" id="acts"></div>
+  </div>
+</div>
+
+<script>
+// ───────────────────────── moments (canvas) ─────────────────────────
+const cv = document.getElementById('scene'), ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=cv.clientWidth=innerWidth; H=cv.clientHeight=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize',resize); resize();
+
+const TINT = { lantern:'#00ddaa', star:'#77aaff', whisper:'#9aa6c8', threshold:'#ffcc44' };
+let moments=[], converge=false, glow=0.0;
+function seedMoments(){
+  moments=[];
+  for(let i=0;i<34;i++){
+    moments.push({x:Math.random()*W,y:Math.random()*H,
+      vx:(Math.random()-.5)*0.7,vy:(Math.random()-.5)*0.7,
+      r:2+Math.random()*3.4,tint:'lantern',trail:[]});
+  }
+}
+seedMoments();
+function tintMoments(t){ moments.forEach((m,i)=>{ if(t==='all'||Math.random()<.5) m.tint=stateTint(i); }); }
+function stateTint(i){ // distribute by current room mood
+  const r=state? state.room : 'lantern';
+  if(r==='star') return i%3? 'star':'lantern';
+  if(r==='whisper') return i%2? 'whisper':'star';
+  if(r==='threshold') return i%2? 'threshold':'star';
+  return 'lantern';
+}
+function frame(){
+  ctx.clearRect(0,0,W,H);
+  // breathing amber vignette, intensifies when lantern lit / near win
+  const cx=W/2, cy=H*0.42;
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*0.75);
+  const a=0.06 + glow*0.20 + 0.02*Math.sin(Date.now()/1400);
+  g.addColorStop(0,`rgba(255,200,110,${a})`); g.addColorStop(1,'rgba(7,7,18,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  const tx=W/2, ty=H*0.42;
+  for(const m of moments){
+    if(converge){ m.vx+=(tx-m.x)*0.0009; m.vy+=(ty-m.y)*0.0009; m.vx*=.96; m.vy*=.96; }
+    m.x+=m.vx; m.y+=m.vy;
+    if(m.x<0||m.x>W) m.vx*=-1; if(m.y<0||m.y>H) m.vy*=-1;
+    m.x=Math.max(0,Math.min(W,m.x)); m.y=Math.max(0,Math.min(H,m.y));
+    m.trail.push([m.x,m.y]); if(m.trail.length>9) m.trail.shift();
+    const col=TINT[m.tint]||'#88aaff';
+    for(let k=0;k<m.trail.length;k++){
+      const [px,py]=m.trail[k]; ctx.globalAlpha=(k/m.trail.length)*0.32;
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(px,py,m.r*0.5,0,7); ctx.fill();
+    }
+    ctx.globalAlpha=converge?0.95:0.8; ctx.fillStyle=col;
+    ctx.shadowColor=col; ctx.shadowBlur=converge?18:8;
+    ctx.beginPath(); ctx.arc(m.x,m.y,m.r,0,7); ctx.fill(); ctx.shadowBlur=0;
+  }
+  ctx.globalAlpha=1;
+  if(converge){ // a single growing note at the center
+    glow=Math.min(1,glow+0.01);
+    ctx.fillStyle='#fff'; ctx.shadowColor='#ffd479'; ctx.shadowBlur=60;
+    ctx.beginPath(); ctx.arc(tx,ty,6+glow*30,0,7); ctx.fill(); ctx.shadowBlur=0;
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+
+// ───────────────────────── sound (Web Audio) ─────────────────────────
+let AC=null, soundOn=false;
+const N={C3:131,E3:165,G3:196,C4:262,D4:294,E4:330,F4:349,G4:392,A4:440,B4:494,C5:523,E5:659,G5:784,C6:1047};
+function beep(seq){ if(!soundOn) return; if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+  let t=AC.currentTime;
+  for(const [f,ms] of seq){ const o=AC.createOscillator(),g=AC.createGain();
+    o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.2,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+ms/1000);
+    o.start(t); o.stop(t+ms/1000+0.02); t+=ms/1000; } }
+const TONE={ lantern:[[N.C3,260]], star:[[N.G4,110],[N.C5,200]], whisper:[[N.A4,130],[N.E4,240]],
+  threshold:[[N.C5,170],[N.G5,380]] };
+const S_KEY=[[N.C4,110],[N.E4,170]], S_UNLOCK=[[N.A4,90],[N.C5,90],[N.E5,150]],
+  S_MIRROR=[[N.G4,90],[N.A4,90],[N.B4,90],[N.C5,260]],
+  S_WIN=[[N.C4,150],[N.E4,150],[N.G4,150],[N.C5,150],[N.E5,150],[N.G5,520]],
+  S_RESET=[[N.C5,120],[N.G4,120],[N.E4,120],[N.C4,240]];
+function toggleSound(){ soundOn=!soundOn; if(soundOn&&!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+  document.getElementById('sndBtn').textContent = soundOn? '♪ on':'♪ off'; if(soundOn) beep(TONE[state.room]||[]); }
+
+// ───────────────────────── state machine ─────────────────────────
+const MAX=8;
+let state;
+function fresh(loops){ return { room:'lantern', lantern:false, key:false, ped:false, shard:false,
+  socket:false, door:false, moves:0, loops:loops||1 }; }
+
+const ROOMS = {
+  lantern:{ name:'The Lantern Room', tint:'lantern',
+    desc:()=>`A small stone room. A brass lantern ${state.lantern?'<em>burns amber</em>':'sits unlit'} on a shelf. `
+      +`A leather book rests on a stand. ${state.key?'':'A <em>key</em> lies on the table. '}`
+      +`An archway opens north.` },
+  star:{ name:'The Star Room', tint:'star',
+    desc:()=>`A circular chamber. Moonlight falls on a stone pedestal `
+      +`${state.ped? (state.shard?'— now open and empty.':'— open. A <em>star shard</em> rests within, cold and pulsing.') :'sealed with a brass lock.'} `
+      +`Stars wheel slowly overhead.` },
+  whisper:{ name:'The Whisper Room', tint:'whisper',
+    desc:()=>state.socket
+      ? `The mirror is <em>clear</em>. Your reflection is synchronized at last. In the glass, reversed: one word. A door stands open to the north.`
+      : `A small, silent chamber. A <em>fogged mirror</em> stands against the wall — your reflection moves half a second late. A pedestal holds an empty circular socket. Voices murmur: <em>this time, finish it.</em>` },
+  threshold:{ name:'The Threshold', tint:'threshold',
+    desc:()=>`A vast space flooded with golden light. At its center, a column of light waits for a spoken word. The air vibrates with things about to begin.` }
+};
+
+function actions(){
+  const s=state, a=[];
+  const free=(label,fn,cls='')=>a.push({label,fn,free:true,cls:cls+' free'});
+  const act =(label,fn,cls='')=>a.push({label,fn,free:false,cls});
+  if(s.room==='lantern'){
+    if(!s.lantern) free('🪔 Light the lantern', ()=>{ s.lantern=true; tintMoments('all'); beep(S_KEY);
+      say('You light the lantern. Amber light floods the room. Inscribed on its base: “Light before you look.”'); });
+    free('📖 Read the book', ()=> say('“The key opens what moonlight seals. The shard returns what silence steals. The word opens what light reveals.”'));
+    if(!s.key) act('🔑 Take the key', ()=>{ s.key=true; beep(S_KEY); say('You take the brass key. Warm to the touch.'); });
+    act('Go north →', ()=> go('star'),'go');
+  }
+  else if(s.room==='star'){
+    if(s.key && !s.ped) act('🔑 Unlock the pedestal', ()=>{ s.ped=true; s.key=false; beep(S_UNLOCK);
+      say('The key slides in. CLICK. The pedestal opens — a star shard, cold and pulsing. The key dissolves into silver motes.'); });
+    if(s.ped && !s.shard) act('✦ Take the star shard', ()=>{ s.shard=true; beep(S_KEY); say('You take the star shard. It pulses with dim, cold light.'); });
+    act('← Go south', ()=> go('lantern'),'go');
+    act('Go east →', ()=> go('whisper'),'go');
+  }
+  else if(s.room==='whisper'){
+    if(s.shard && !s.socket) act('✦ Place the shard in the socket', ()=>{ s.socket=true; s.shard=false; s.door=true; beep(S_MIRROR);
+      say('The shard locks home with a sigh. The mirror clears. Your reflection nods — synchronized. In the glass, reversed: R E M E M B E R. A door opens to the north.'); });
+    if(s.socket) free('🪞 Look in the mirror', ()=> say('Reversed in the clear glass: R E M E M B E R.'));
+    act('← Go west', ()=> go('star'),'go');
+    if(s.door) act('Go north →', ()=> go('threshold'),'go');
+  }
+  else if(s.room==='threshold'){
+    free('🗣 Speak: “Remember”', ()=> win());
+    act('← Go south', ()=> go('whisper'),'go');
+  }
+  return a;
+}
+
+function go(r){ state.room=r; tintMoments('all'); beep(TONE[r]||[]); say(''); }
+function say(t){ document.getElementById('note').innerHTML=t; }
+
+function render(){
+  const s=state, R=ROOMS[s.room];
+  document.getElementById('roomName').textContent=R.name;
+  document.getElementById('desc').innerHTML=R.desc();
+  glow = (s.room==='threshold')?0.5 : (s.lantern&&s.room==='lantern')?0.35 : 0.1;
+  // pips
+  const pe=document.getElementById('pips'); pe.innerHTML='';
+  for(let i=0;i<MAX;i++){ const d=document.createElement('div'); d.className='pip'+(i<s.moves?(' on'+(s.moves>=MAX-1?' warn':'')):''); pe.appendChild(d); }
+  document.getElementById('loop').textContent='Loop '+s.loops;
+  // actions
+  const ae=document.getElementById('acts'); ae.innerHTML='';
+  for(const x of actions()){ const b=document.createElement('button');
+    b.className='chip '+(x.cls||''); b.innerHTML=x.label;
+    b.onclick=()=>{ x.fn(); if(!x.free){ s.moves++; if(s.moves>=MAX && !won) return resetLoop(); } render(); };
+    ae.appendChild(b); }
+}
+
+function resetLoop(){
+  beep(S_RESET);
+  const keepLoops=state.loops+1;
+  state=fresh(keepLoops); state.room='lantern';
+  tintMoments('all');
+  render();
+  say('⏳ Time fractures. The lantern sputters. The loop resets — but you remember more than you did. <em>This time, finish it.</em>');
+}
+
+// ───────────────────────── win / flow ─────────────────────────
+let won=false;
+function win(){
+  won=true; converge=true; beep(S_WIN);
+  document.getElementById('winWord').textContent='R E M E M B E R';
+  setTimeout(()=>{ document.getElementById('win').classList.remove('hidden'); }, 1400);
+  buildShareNote();
+}
+function startGame(){
+  state=fresh(1); won=false; converge=false;
+  document.getElementById('intro').classList.add('hidden');
+  document.getElementById('game').style.visibility='visible';
+  tintMoments('all'); render();
+}
+function restart(){
+  won=false; converge=false; glow=0.1; seedMoments();
+  document.getElementById('win').classList.add('hidden');
+  state=fresh(1); tintMoments('all'); render();
+  document.getElementById('game').style.visibility='visible';
+}
+
+// ───────────────────────── share ─────────────────────────
+const SHARE_TEXT = 'You have been here before. This time — finish it. 🪔';
+function share(){
+  const url=location.href;
+  if(navigator.share){ navigator.share({title:'The Lantern Room', text:SHARE_TEXT, url}).catch(()=>{}); }
+  else { navigator.clipboard?.writeText(url).then(()=>flashShare('Link copied — pass it on.'),()=>flashShare(url)); }
+}
+function buildShareNote(){
+  const b=document.getElementById('shareBtn'); if(b) b.onclick=share;
+  document.getElementById('shareNote').textContent = navigator.share? 'Send it to one person who needs the light.' : 'Tap to copy the link. Send it to one person who needs the light.';
+}
+function flashShare(msg){ const n=document.getElementById('shareNote'); if(n) n.textContent=msg; }
+</script>
+</body>
+</html>
